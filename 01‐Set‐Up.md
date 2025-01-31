@@ -1,0 +1,51 @@
+# Steps to Set-up the Fabric Accelerator
+
+1. **Clone or Fork the Repository**: Start by cloning or forking the repository from [github.com/bennyaustin/fabric-accelerator](github.com/bennyaustin/fabric-accelerator).
+
+2. **Provision Fabric Capacity**: Run the GitHub Action Workflow [iac-fabric-dataplatform.yml](https://github.com/bennyaustin/fabric-accelerator/blob/main/.github/workflows/iac-fabric-dataplatform.yml) to provision Fabric Capacity and related cloud resources. Follow the instructions in [Infrastructure as Code (IaC) Bicep](https://github.com/bennyaustin/fabric-accelerator/wiki/07-IaC-Bicep) to configure and execute the workflow. Once provisioning is done, from the Fabric admin portal navigate to the Capacity Settings and take note of the Capacity ID <sup>[1](https://learn.microsoft.com/en-us/fabric/admin/capacity-settings?tabs=power-bi-premium#capacity-settings)</sup>, you will need this later.
+
+3. **Create a Workspace**: From your Fabric portal at [fabric.microsoft.com](fabric.microsoft.com), create a new workspace. Assign the Fabric capacity created in previous step to your workspace <sup>[2](https://learn.microsoft.com/en-us/fabric/get-started/workspaces#license-mode)</sup>. Take note of the Workspace ID <sup>[3](https://learn.microsoft.com/en-us/fabric/admin/portal-workspace#identify-your-workspace-id)</sup>, you will need this later.
+
+4. **Create a Service Principal**: Create <sup>[4](https://learn.microsoft.com/en-us/entra/identity-platform/howto-create-service-principal-portal)</sup> or reuse an existing Service Principal. Take note of the Application (client) ID and the secret, as they will be used to authenticate the Azure SQL database provisioned in step 2.
+
+5. **Create controlDB connection**: Next, create a Fabric connection to controlDB
+* Connect to controlDB Azure SQL database and grant _db_owner_ permission to the Service Principal
+```sql
+CREATE USER [<service_principal>] FROM EXTERNAL PROVIDER
+GO
+EXEC sp_addrolemember 'db_owner', [<service_principal>]
+GO
+```
+* From the Fabric portal, create connection to controlDB<sup>[5](https://learn.microsoft.com/en-us/fabric/data-factory/connector-azure-sql-database#set-up-your-connection-in-a-data-pipeline)</sup>. Authenticate using Service Principal method with credentials from previous step. Take note of the Connection ID, you will need this later.
+
+6. **Wide World Importers**: This accelerator uses Wide World Importer database as a sample data source. 
+* If you don't already have it, install Wide World Importers<sup>[6](https://learn.microsoft.com/en-us/sql/samples/wide-world-importers-oltp-install-configure?view=sql-server-ver16#azure-sql-database)</sup> as Azure SQL database. An S0 DTU on Standard tier with 50GB would be sufficient.
+* Grant the Service Principal created earlier _db_owner_ permission to Wide World Importers using the same SQL script in step 5
+* From the Fabric portal, create connection to Wide World Importers. Authenticate using Service Principal method. Take note of the Connection ID, you will need this later.
+
+7. **Refactor Connection IDs**: Open the repo folder in VS Code. Create a branch from main. Search and replace all these GUIDs with the values you took note earlier.
+
+|Description|Find|Replace All|
+|-----------|----|-------|
+|Fabric Capacity ID|e4eb626a-4082-4143-983d-6fc9284b74cd|your Capacity ID from step 2|
+|Fabric Workspace ID|00000000-0000-0000-0000-000000000000|your Workspace ID from step 3|
+|Fabric Workspace ID|8d8d00a7-0e8a-4e3b-8c0e-8dcafac7adec|your Workspace ID from step 3|
+|controlDB Connection ID|91ecdff4-3ab7-4bbb-b6e0-682881c0540d|your control DB Connection ID from step 5|
+|Wide World Importers Connection ID|a0a57e51-5032-4e46-b0f0-493c9d2f51c9|your WWI Connection ID from step 6|
+
+Commit and push the updates to branch. Hold off the pull request until next step.
+
+8. **Connect Git Repository**: Connect your workspace to your Git repository <sup>[7](https://learn.microsoft.com/en-us/fabric/cicd/git-integration/git-get-started?tabs=github%2CGitHub%2Ccommit-to-git#connect-a-workspace-to-a-git-repo)</sup>. Set your preferred branch to the one in previous step that has the refactored IDs. Set the Git folder as *workspace*, then connect and sync. Once the sync is successful, PR this branch to main. This will be you baseline code going forward.
+
+9. **Sync Updates**: From your Fabric workspace, sync updates to get the latest version of the accelerator Fabric items.
+
+10. **Update Lakehouse References**: Once sync is successful, update the missing Lakehouse references in these notebooks to _lh_silver_.
+    - L1Transform-Generic-Fabric
+    - Optimize Delta Lake Tables
+
+11. **Deploy controlDB objects**: Follow the instructions in [Deploy controlDB](https://github.com/bennyaustin/fabric-accelerator/wiki/03-Metadata%E2%80%90driven-Orchestration#deploy-controldb) to deploy ELT Framework database objects.
+
+The baseline deployment of the Fabric Accelerator is complete. 
+
+You can now explore its features and extend them as needed. I recommend taking a [quick look at the accelerator](09-Exploring-the-Accelerator) before moving forward.
+
